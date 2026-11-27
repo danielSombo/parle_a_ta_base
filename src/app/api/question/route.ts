@@ -1,9 +1,10 @@
 // Route API : reçoit une question, fait travailler l'agent et renvoie les étapes EN DIRECT (streaming).
 // Format NDJSON : une ligne JSON par événement ({ "type": "etape" }, puis { "type": "fin" } ou { "type": "erreur" }).
-// Étape 6 : bases de démonstration seulement ; comptes, limites et journal viendront à l'étape 7.
+// Limites du jour vérifiées et question écrite dans le journal avant tout appel à l'IA (étape 7.3).
 import { lancerAgent } from "@/lib/agent/boucle";
 import { BASES_DEMO, ouvrirBaseDemo, type CleBaseDemo } from "@/lib/bases";
 import type { Message } from "@/lib/ia";
+import { identifierAuteur, journalDebut, journalFin, questionsRestantes } from "@/lib/limites";
 
 const QUESTION_MAX = 500;
 const CONVERSATION_MAX = 10;
@@ -44,6 +45,15 @@ export async function POST(requete: Request) {
   const cle = corps.base as CleBaseDemo;
   const conversation = nettoyerConversation(corps.conversation);
 
+  // Qui pose la question, et lui reste-t-il des questions aujourd'hui ? (avant tout appel à l'IA)
+  const auteur = await identifierAuteur();
+  if ("refus" in auteur) return Response.json({ erreur: auteur.refus }, { status: 403 });
+  const quota = await questionsRestantes(auteur);
+  if (quota.restantes === 0) {
+    return Response.json({ erreur: quota.message, limiteAtteinte: true, restantes: 0 }, { status: 429 });
+  }
+  const idJournal = await journalDebut(auteur, question, BASES_DEMO[cle].type);
+
   const encodeur = new TextEncoder();
   const flux = new ReadableStream({
     async start(controleur) {
@@ -57,8 +67,10 @@ export async function POST(requete: Request) {
           conversation,
           surEtape: (etape) => envoyer({ type: "etape", ...etape }),
         });
-        envoyer({ type: "fin", ...resultat });
+        await journalFin(idJournal, resultat);
+        envoyer({ type: "fin", ...resultat, restantes: quota.restantes - 1 });
       } catch {
+        await journalFin(idJournal, { statut: "echec", nbEssais: 0, dureeMs: 0 });
         envoyer({ type: "erreur", message: "Une erreur inattendue est survenue. Réessayez." });
       } finally {
         await base.fermer();

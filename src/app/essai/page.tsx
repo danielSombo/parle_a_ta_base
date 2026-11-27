@@ -11,6 +11,7 @@ type Fin = {
   dureeMs: number;
   modele?: string;
   conversation: unknown[];
+  restantes?: number;
 };
 
 const EXEMPLES: Record<string, string[]> = {
@@ -149,7 +150,7 @@ export default function PageEssai() {
         <section className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
           <p className="text-base leading-7">{fin.reponse}</p>
           <p className="text-xs text-slate-500">
-            {fin.statut} · {(fin.dureeMs / 1000).toFixed(1)} s · {fin.modele}
+            {fin.statut} · {(fin.dureeMs / 1000).toFixed(1)} s · {fin.modele} · {fin.restantes} question(s) restante(s) aujourd&apos;hui
           </p>
           {fin.resultat && fin.resultat.lignes.length > 0 && (
             <div className="overflow-x-auto">
