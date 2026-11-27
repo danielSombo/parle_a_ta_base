@@ -1,6 +1,6 @@
 "use client";
 // Page de test de l'agent (étape 6) : pas l'interface finale, qui sera construite plus tard.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Etape = { sorte: string; message: string; requete?: string };
 type Fin = {
@@ -32,6 +32,14 @@ export default function PageEssai() {
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [conversation, setConversation] = useState<unknown[]>([]);
+  const [mesBases, setMesBases] = useState<{ id: string; nom: string; type: string }[]>([]);
+
+  // Une personne connectée voit aussi ses propres bases dans la liste
+  useEffect(() => {
+    fetch("/api/bases")
+      .then((r) => (r.ok ? r.json() : { bases: [] }))
+      .then((corps) => setMesBases(corps.bases ?? []));
+  }, []);
 
   async function envoyer(texte: string) {
     if (!texte.trim() || enCours) return;
@@ -43,7 +51,9 @@ export default function PageEssai() {
       const reponse = await fetch("/api/question", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: texte, base, conversation }),
+        body: JSON.stringify(
+          base.startsWith("u:") ? { question: texte, baseId: base.slice(2), conversation } : { question: texte, base, conversation },
+        ),
       });
       if (!reponse.ok || !reponse.body) {
         setErreur((await reponse.json().catch(() => null))?.erreur ?? "La demande a échoué.");
@@ -96,6 +106,11 @@ export default function PageEssai() {
         >
           <option value="paylagune">PayLagune (PostgreSQL)</option>
           <option value="pharmacie">Pharmacie des Lagunes (MongoDB)</option>
+          {mesBases.map((b) => (
+            <option key={b.id} value={`u:${b.id}`}>
+              Ma base : {b.nom} ({b.type === "mongodb" ? "MongoDB" : "PostgreSQL"})
+            </option>
+          ))}
         </select>
         <button type="button" onClick={() => setConversation([])} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm">
           Nouvelle conversation
@@ -103,7 +118,7 @@ export default function PageEssai() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {EXEMPLES[base].map((exemple) => (
+        {(EXEMPLES[base] ?? []).map((exemple) => (
           <button key={exemple} type="button" onClick={() => setQuestion(exemple)} className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-sm text-teal-900">
             {exemple}
           </button>

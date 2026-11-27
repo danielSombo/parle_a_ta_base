@@ -2,7 +2,8 @@
 // Format NDJSON : une ligne JSON par événement ({ "type": "etape" }, puis { "type": "fin" } ou { "type": "erreur" }).
 // Limites du jour vérifiées et question écrite dans le journal avant tout appel à l'IA (étape 7.3).
 import { lancerAgent } from "@/lib/agent/boucle";
-import { BASES_DEMO, ouvrirBaseDemo, type CleBaseDemo } from "@/lib/bases";
+import { BASES_DEMO, ouvrirBaseDemo, type CleBaseDemo, type ConnecteurBase, type TypeBase } from "@/lib/bases";
+import { ouvrirBaseUtilisateur } from "@/lib/bases-utilisateurs";
 import type { Message } from "@/lib/ia";
 import { identifierAuteur, journalDebut, journalFin, questionsRestantes } from "@/lib/limites";
 
@@ -29,7 +30,7 @@ function nettoyerConversation(brute: unknown): Message[] {
 }
 
 export async function POST(requete: Request) {
-  let corps: { question?: unknown; base?: unknown; conversation?: unknown };
+  let corps: { question?: unknown; base?: unknown; baseId?: unknown; conversation?: unknown };
   try {
     corps = await requete.json();
   } catch {
@@ -39,31 +40,47 @@ export async function POST(requete: Request) {
   if (!question || question.length > QUESTION_MAX) {
     return Response.json({ erreur: `La question doit faire entre 1 et ${QUESTION_MAX} caractères.` }, { status: 400 });
   }
-  if (typeof corps.base !== "string" || !(corps.base in BASES_DEMO)) {
+  const baseId = typeof corps.baseId === "string" ? corps.baseId : null;
+  if (!baseId && (typeof corps.base !== "string" || !(corps.base in BASES_DEMO))) {
     return Response.json({ erreur: "Base inconnue." }, { status: 400 });
   }
-  const cle = corps.base as CleBaseDemo;
   const conversation = nettoyerConversation(corps.conversation);
 
   // Qui pose la question, et lui reste-t-il des questions aujourd'hui ? (avant tout appel à l'IA)
   const auteur = await identifierAuteur();
   if ("refus" in auteur) return Response.json({ erreur: auteur.refus }, { status: 403 });
+
+  // La base : une base de démonstration, ou une base de l'utilisateur (comptes connectés seulement)
+  let choix: { base: ConnecteurBase; nom: string; type: TypeBase };
+  if (baseId) {
+    if (auteur.sorte !== "inscrit") {
+      return Response.json({ erreur: "Connectez-vous pour interroger vos propres bases." }, { status: 401 });
+    }
+    const ouverte = await ouvrirBaseUtilisateur(auteur.profilId, baseId);
+    if (!ouverte) return Response.json({ erreur: "Base introuvable." }, { status: 404 });
+    choix = { base: ouverte.connecteur, nom: ouverte.nom, type: ouverte.type };
+  } else {
+    const cle = corps.base as CleBaseDemo;
+    choix = { base: ouvrirBaseDemo(cle), nom: BASES_DEMO[cle].nom, type: BASES_DEMO[cle].type };
+  }
+
   const quota = await questionsRestantes(auteur);
   if (quota.restantes === 0) {
+    await choix.base.fermer();
     return Response.json({ erreur: quota.message, limiteAtteinte: true, restantes: 0 }, { status: 429 });
   }
-  const idJournal = await journalDebut(auteur, question, BASES_DEMO[cle].type);
+  const idJournal = await journalDebut(auteur, question, choix.type, baseId ?? undefined);
 
   const encodeur = new TextEncoder();
   const flux = new ReadableStream({
     async start(controleur) {
       const envoyer = (evenement: unknown) => controleur.enqueue(encodeur.encode(`${JSON.stringify(evenement)}\n`));
-      const base = ouvrirBaseDemo(cle);
+      const base = choix.base;
       try {
         const resultat = await lancerAgent({
           question,
           base,
-          nomBase: BASES_DEMO[cle].nom,
+          nomBase: choix.nom,
           conversation,
           surEtape: (etape) => envoyer({ type: "etape", ...etape }),
         });

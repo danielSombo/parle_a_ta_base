@@ -20,6 +20,14 @@ function debutDuJour(): string {
   return new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate())).toISOString();
 }
 
+/** Identifiant du profil connecté et actif, ou null. */
+export async function profilConnecte(): Promise<string | null> {
+  const { data } = await (await supabaseUtilisateur()).auth.getUser();
+  if (!data.user) return null;
+  const { data: profil } = await supabaseService().from("profils").select("actif").eq("id", data.user.id).single();
+  return profil?.actif ? data.user.id : null;
+}
+
 /**
  * Identifie l'auteur : la personne connectée (compte actif), sinon un visiteur reconnu par un cookie httpOnly
  * (illisible par le JavaScript de la page). Un nouveau visiteur reçoit un identifiant au hasard.
