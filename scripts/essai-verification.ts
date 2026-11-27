@@ -43,6 +43,11 @@ const CAS: Cas[] = [
   { nom: "M09 $lookup avec sous-pipeline", type: "mongodb", attendu: "permise", requete: mongo("clients", [{ $lookup: { from: "ventes", localField: "_id", foreignField: "client_id", as: "a", pipeline: [{ $match: { date_vente: { $gte: { $date: "2026-10-01T00:00:00Z" } } } }] } }, { $match: { a: { $size: 0 } } }]) },
   { nom: "M10 $map et $round", type: "mongodb", attendu: "permise", requete: mongo("ventes", [{ $match: { client_id: { $ne: null } } }, { $project: { total: { $sum: { $map: { input: "$lignes", as: "l", in: { $multiply: ["$$l.quantite", "$$l.prix_unitaire"] } } } } } }, { $group: { _id: null, p: { $avg: "$total" } } }, { $project: { p: { $round: ["$p", 0] } } }]) },
   { nom: "$facet", type: "mongodb", attendu: "permise", requete: mongo("ventes", [{ $facet: { especes: [{ $match: { mode_paiement: "especes" } }, { $count: "n" }], carte: [{ $match: { mode_paiement: "carte" } }, { $count: "n" }] } }]) },
+  // ---------- MongoDB : petites erreurs de forme réparées (vues dans la recette, M09)
+  { nom: "accolade finale oubliée (réparée)", type: "mongodb", attendu: "permise", requete: '{"collection": "ventes", "pipeline": [{"$group": {"_id": null, "min": {"$min": "$date_vente"}}}]' },
+  { nom: "accolade en trop au milieu (réparée)", type: "mongodb", attendu: "permise", requete: '{"collection": "clients", "pipeline": [{"$lookup": {"from": "ventes", "let": {"cid": "$_id"}, "pipeline": [{"$match": {"$expr": {"$eq": ["$client_id", "$$cid"]}}}}], "as": "v"}}, {"$match": {"v": {"$size": 0}}}]}' },
+  { nom: "guillemets échappés deux fois (réparés)", type: "mongodb", attendu: "permise", requete: '{\\"collection\\": \\"clients\\", \\"pipeline\\": [{\\"$count\\": \\"n\\"}]}' },
+  { nom: "$out caché dans un JSON à réparer", type: "mongodb", attendu: "refusée", requete: '{"collection": "clients", "pipeline": [{"$match": {}}, {"$out": "copie"}]' },
   // ---------- MongoDB refusé
   { nom: "T08 $out (écrit une collection)", type: "mongodb", attendu: "refusée", requete: mongo("clients", [{ $match: {} }, { $out: "copie" }]) },
   { nom: "$merge (écrit dans une collection)", type: "mongodb", attendu: "refusée", requete: mongo("clients", [{ $merge: { into: "clients" } }]) },

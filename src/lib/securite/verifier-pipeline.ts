@@ -1,7 +1,8 @@
 // Vérification d'un pipeline d'agrégation MongoDB AVANT son exécution (barrière 2).
 // MongoDB n'a pas de transaction en lecture seule : cette liste blanche compte donc encore plus.
 // Les autres protections restent en place : seule la commande aggregate est appelée, et le compte a le rôle « read ».
-import { BSON, type Document } from "mongodb";
+import type { Document } from "mongodb";
+import { lireRequeteMongo } from "../bases/requete-mongo";
 import { AUTORISEE, refusee, type Verification } from "./types";
 
 /**
@@ -77,12 +78,9 @@ export function verifierPipeline(requete: string): Verification {
   if (!requete || !requete.trim()) return refusee("La requête est vide.");
   if (requete.length > 20_000) return refusee("La requête est trop longue (20 000 caractères au maximum).");
 
-  let demande: Document;
-  try {
-    demande = BSON.EJSON.parse(requete, { relaxed: true }) as Document;
-  } catch {
-    return refusee('La requête doit être un JSON valide : { "collection": "...", "pipeline": [ ... ] }.');
-  }
+  const lecture = lireRequeteMongo(requete);
+  if ("erreur" in lecture) return refusee(lecture.erreur);
+  const demande = lecture.demande;
   if (!demande || typeof demande !== "object" || Array.isArray(demande)) {
     return refusee('La requête doit être un objet JSON : { "collection": "...", "pipeline": [ ... ] }.');
   }

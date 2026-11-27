@@ -29,9 +29,14 @@ function delaiDepasse(erreur: unknown): boolean {
   );
 }
 
-/** Vrai si un autre modèle peut répondre : quota (429), panne passagère (5xx) ou délai dépassé. */
+/**
+ * Vrai si un autre modèle peut répondre : quota (429), panne passagère (5xx), délai dépassé,
+ * ou appel d'outil mal formé par le modèle (Groq renvoie alors un 400 « tool_use_failed »).
+ */
 function modeleIndisponible(erreur: unknown): boolean {
-  return [429, 500, 502, 503, 504].includes(codeHttp(erreur) ?? 0) || delaiDepasse(erreur);
+  const outilMalForme =
+    erreur instanceof ErreurFournisseur && erreur.status === 400 && /tool_use_failed|failed to call a function/i.test(erreur.message);
+  return [429, 500, 502, 503, 504].includes(codeHttp(erreur) ?? 0) || delaiDepasse(erreur) || outilMalForme;
 }
 
 function traduireErreur(erreur: unknown): ErreurIA {

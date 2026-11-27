@@ -2,6 +2,7 @@
 // MongoDB n'a pas de transaction en lecture seule : on n'appelle QUE des commandes de lecture
 // (listCollections, find, aggregate), et le compte de l'agent n'a que le rôle « read ».
 import { BSON, MongoClient, type Db, type Document } from "mongodb";
+import { lireRequeteMongo } from "./requete-mongo";
 import {
   DELAI_MAX_MS,
   ErreurBase,
@@ -181,15 +182,10 @@ export class ConnecteurMongoDB implements ConnecteurBase {
    * une date s'écrit { "$date": "2026-10-01T00:00:00Z" }. Seule la commande de lecture aggregate est utilisée.
    */
   async executerRequete(requete: string): Promise<ResultatRequete> {
-    let demande: Document;
-    try {
-      demande = BSON.EJSON.parse(requete, { relaxed: true }) as Document;
-    } catch {
-      throw new ErreurBase(
-        'La requête doit être un JSON valide de la forme { "collection": "...", "pipeline": [ ... ] }. ' +
-          'Les dates s\'écrivent { "$date": "2026-10-01T00:00:00Z" }.',
-      );
-    }
+    // Même lecture (avec réparation des petites erreurs de forme) que la vérification
+    const lecture = lireRequeteMongo(requete);
+    if ("erreur" in lecture) throw new ErreurBase(lecture.erreur);
+    const demande = lecture.demande;
     if (!Array.isArray(demande.pipeline)) {
       throw new ErreurBase('Le champ « pipeline » doit être un tableau d\'étapes, par exemple [ { "$match": { ... } } ].');
     }

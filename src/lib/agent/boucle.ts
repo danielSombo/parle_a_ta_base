@@ -79,7 +79,8 @@ export async function lancerAgent(params: {
     try {
       reponseGemini = await envoyerTour({ instructions, historique, outils, modele, exclure: modelesEnPanne });
     } catch (erreur) {
-      const passagere = erreur instanceof ErreurIA && (erreur.sorte === "service" || erreur.sorte === "quota");
+      // « cle » couvre aussi un appel d'outil mal formé qui a épuisé les essais : un autre modèle peut réussir
+      const passagere = erreur instanceof ErreurIA && erreur.sorte !== "configuration";
       // Le modèle est tombé en panne au milieu de la question : on ne peut pas changer de modèle en cours
       // de route (signatures de réflexion), donc on recommence la question depuis le début avec un autre modèle.
       // Deux redémarrages au plus, chacun avec un modèle différent (par exemple Groq, puis Gemini)

@@ -18,7 +18,9 @@ sous la forme d'un texte JSON : {"collection": "nom", "pipeline": [ ...étapes..
 - Un champ rangé dans un tableau (par exemple lignes.quantite) doit être déplié avec $unwind avant d'être additionné ou regroupé.
 - Pour relier une autre collection : {"$lookup": {"from": "...", "localField": "...", "foreignField": "...", "as": "..."}}, puis $unwind.
 - Pour regrouper par mois : {"$dateToString": {"format": "%Y-%m", "date": "$champ_date"}}.
-- Regroupe par identifiant plutôt que par nom quand deux éléments peuvent porter le même nom.`;
+- Regroupe par identifiant plutôt que par nom quand deux éléments peuvent porter le même nom.
+- Pour comparer deux champs du même document, utilise $expr : {"$match": {"$expr": {"$lte": ["$stock", "$seuil_alerte"]}}}.
+  Sans $expr, "$seuil_alerte" serait pris pour un simple texte et la comparaison serait fausse.`;
 
 export function instructionsAgent(type: TypeBase, nomBase: string, aujourdhui = new Date()): string {
   const date = aujourdhui.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -50,6 +52,16 @@ Règles absolues :
   tu demandes une précision, ou tu annonces clairement le choix que tu fais avant de répondre.
 - Pense aux pièges : une transaction échouée ne compte pas dans un total ; un prix enregistré au moment d'une vente
   est différent du prix actuel.
+- Avant de demander une précision ou de refuser, regarde TOUJOURS la structure de la base (lister_tables) :
+  souvent, les colonnes montrent le sens de la question. Ne demande une précision que si plusieurs sens restent possibles.
+- Vocabulaire du commerce, à appliquer quand la base a les colonnes correspondantes :
+  « recommander », « réapprovisionner » ou « commander de nouveau » un produit = son stock est inférieur ou égal
+  à son seuil d'alerte (ce n'est pas un conseil médical ni une recommandation à un client) ;
+  « chiffre d'affaires » = somme des quantités vendues multipliées par le prix payé au moment de la vente ;
+  « bénéfice » = (prix de vente payé - prix d'achat) multiplié par la quantité ;
+  « panier moyen » = moyenne du montant total de chaque vente.
+- La monnaie : n'invente jamais de symbole (pas de €). Écris la monnaie seulement si la base l'indique
+  (nom ou description d'une colonne) ; sinon, écris le montant seul.
 ${type === "postgresql" ? REGLES_POSTGRESQL : REGLES_MONGODB}
 
 Ta réponse finale :
