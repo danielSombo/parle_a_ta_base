@@ -54,10 +54,13 @@ export async function lancerAgent(params: {
   let refus = 0;
   let derniereRequete: string | undefined;
   let dernierResultat: ResultatRequete | undefined;
+  let relanceSansRequete = false;
 
   const terminer = (statut: ResultatAgent["statut"], reponse: string, tours: number): ResultatAgent => {
     signaler({ sorte: "reponse", message: reponse });
-    const resume = derniereRequete ? `${reponse}\n(Requête utilisée : ${derniereRequete})` : reponse;
+    // Dans l'historique, seulement la réponse : si on y recopiait la requête, le modèle pourrait imiter
+    // ce texte à la question suivante et répondre sans rien exécuter (hallucination observée en essai)
+    const resume = reponse;
     return {
       statut,
       reponse,
@@ -101,6 +104,19 @@ export async function lancerAgent(params: {
     // Pas d'outil demandé : c'est la réponse finale
     if (reponseGemini.appels.length === 0) {
       const reponse = reponseGemini.texte || "Je n'ai pas réussi à formuler une réponse.";
+      // Garde-fou contre l'hallucination (ENF12) : un chiffre sans aucune requête exécutée pour CETTE question
+      // est refusé par le serveur, et l'agent doit d'abord exécuter une requête (une seule relance)
+      if (!derniereRequete && /\d/.test(reponse) && !relanceSansRequete) {
+        relanceSansRequete = true;
+        signaler({ sorte: "erreur", message: "Réponse sans requête refusée : je vérifie dans la base." });
+        historique.push(
+          messageUtilisateur(
+            "Tu n'as exécuté aucune requête pour cette question. Exécute une requête avec executer_requete " +
+              "avant de répondre : aucun chiffre ne doit venir d'une réponse précédente ni de ta mémoire.",
+          ),
+        );
+        continue;
+      }
       // Une question refusée (modification, hors sujet) se termine sans requête exécutée
       const statut = !derniereRequete && refus > 0 ? "refusee" : "reussie";
       return terminer(statut, reponse, tour);
