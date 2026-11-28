@@ -85,7 +85,7 @@ export async function POST(requete: Request) {
           surEtape: (etape) => envoyer({ type: "etape", ...etape }),
         });
         await journalFin(idJournal, resultat);
-        envoyer({ type: "fin", ...resultat, restantes: quota.restantes - 1 });
+        envoyer({ type: "fin", ...resultat, restantes: quota.restantes - 1, idJournal });
       } catch {
         await journalFin(idJournal, { statut: "echec", nbEssais: 0, dureeMs: 0 });
         envoyer({ type: "erreur", message: "Une erreur inattendue est survenue. Réessayez." });

@@ -31,6 +31,9 @@ type Etat = {
   choisirBase: (cle: string) => void;
   rafraichir: () => Promise<void>;
   setRestantes: (n: number) => void;
+  /** Change à chaque clic sur « Nouvelle conversation » : l'écran de l'agent se vide. */
+  numeroConversation: number;
+  nouvelleConversation: () => void;
 };
 
 const Contexte = createContext<Etat | null>(null);
@@ -63,8 +66,14 @@ export function EtatApp({ children }: { children: ReactNode }) {
     localStorage.setItem(CLE_STOCKAGE, cle);
   };
   const setRestantes = (n: number) => setMoi((avant) => (avant ? { ...avant, restantes: n } : avant));
+  const [numeroConversation, setNumero] = useState(0);
+  const nouvelleConversation = () => setNumero((n) => n + 1);
 
-  return <Contexte.Provider value={{ moi, bases, base, choisirBase, rafraichir, setRestantes }}>{children}</Contexte.Provider>;
+  return (
+    <Contexte.Provider value={{ moi, bases, base, choisirBase, rafraichir, setRestantes, numeroConversation, nouvelleConversation }}>
+      {children}
+    </Contexte.Provider>
+  );
 }
 
 export function useEtatApp(): Etat {

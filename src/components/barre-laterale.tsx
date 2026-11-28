@@ -38,7 +38,7 @@ function SousTitreBase({ demo, type }: { demo: boolean; type: string }) {
 }
 
 export function BarreLaterale({ fermer }: { fermer?: () => void }) {
-  const { moi, bases, base, choisirBase, rafraichir } = useEtatApp();
+  const { moi, bases, base, choisirBase, rafraichir, nouvelleConversation } = useEtatApp();
   const routeur = useRouter();
   const [ouvert, setOuvert] = useState(false);
   const connecte = !!moi?.connecte;
@@ -62,8 +62,11 @@ export function BarreLaterale({ fermer }: { fermer?: () => void }) {
 
       <div className="flex flex-col gap-1.5">
         <Link
-          href="/?nouvelle=1"
-          onClick={fermer}
+          href="/"
+          onClick={() => {
+            nouvelleConversation();
+            fermer?.();
+          }}
           className="flex h-11 items-center justify-center gap-2 rounded-md bg-sarcelle text-sm font-semibold text-white hover:bg-sarcelle-fonce"
         >
           <IconePlus />
@@ -111,8 +114,9 @@ export function BarreLaterale({ fermer }: { fermer?: () => void }) {
                       onClick={() => {
                         choisirBase(b.cle);
                         setOuvert(false);
+                        nouvelleConversation();
                         fermer?.();
-                        routeur.push("/?nouvelle=1");
+                        routeur.push("/");
                       }}
                       className="flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-slate-100"
                     >
