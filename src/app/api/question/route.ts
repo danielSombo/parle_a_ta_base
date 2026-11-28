@@ -74,6 +74,8 @@ export async function POST(requete: Request) {
   const encodeur = new TextEncoder();
   const depart = Date.now();
   let arretee = false;
+  // Connexion coupée : l'utilisateur a cliqué sur Arrêter ou a fermé la page
+  const coupee = () => arretee || requete.signal.aborted;
   let journalComplet = false;
   const flux = new ReadableStream({
     async start(controleur) {
@@ -85,18 +87,21 @@ export async function POST(requete: Request) {
           base,
           nomBase: choix.nom,
           conversation,
-          surEtape: (etape) => envoyer({ type: "etape", ...etape }),
+          // Si la connexion est coupée, l'agent s'arrête à l'étape suivante au lieu de continuer pour rien
+          surEtape: (etape) => {
+            if (coupee()) throw new Error("Question arrêtée");
+            envoyer({ type: "etape", ...etape });
+          },
         });
+        if (coupee()) throw new Error("Question arrêtée");
         await journalFin(idJournal, resultat);
         journalComplet = true;
         envoyer({ type: "fin", ...resultat, restantes: quota.restantes - 1, idJournal });
       } catch {
-        // Connexion coupée : l'utilisateur a cliqué sur Arrêter ou a fermé la page
-        const coupee = arretee || requete.signal.aborted;
         if (!journalComplet) {
-          await journalFin(idJournal, { statut: coupee ? "arretee" : "echec", nbEssais: 0, dureeMs: Date.now() - depart });
+          await journalFin(idJournal, { statut: coupee() ? "arretee" : "echec", nbEssais: 0, dureeMs: Date.now() - depart });
         }
-        if (!coupee) envoyer({ type: "erreur", message: "Une erreur inattendue est survenue. Réessayez." });
+        if (!coupee()) envoyer({ type: "erreur", message: "Une erreur inattendue est survenue. Réessayez." });
       } finally {
         await base.fermer();
         if (!arretee) controleur.close();
