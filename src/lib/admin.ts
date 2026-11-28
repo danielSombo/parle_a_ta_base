@@ -35,7 +35,8 @@ export async function statistiques() {
   ]);
   const lignes = journal ?? [];
   const duJour = lignes.filter((l) => l.date_question >= aujourdhui);
-  const terminees = lignes.filter((l) => l.statut !== "en_cours");
+  // Une question arrêtée par l'utilisateur n'est ni une réussite ni un échec de l'agent
+  const terminees = lignes.filter((l) => l.statut !== "en_cours" && l.statut !== "arretee");
   const compter = (statut: string) => terminees.filter((l) => l.statut === statut).length;
 
   // Questions par jour sur 30 jours, visiteurs et inscrits séparés

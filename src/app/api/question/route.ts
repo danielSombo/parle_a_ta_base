@@ -72,6 +72,9 @@ export async function POST(requete: Request) {
   const idJournal = await journalDebut(auteur, question, choix.type, baseId ?? undefined);
 
   const encodeur = new TextEncoder();
+  const depart = Date.now();
+  let arretee = false;
+  let journalComplet = false;
   const flux = new ReadableStream({
     async start(controleur) {
       const envoyer = (evenement: unknown) => controleur.enqueue(encodeur.encode(`${JSON.stringify(evenement)}\n`));
@@ -85,14 +88,22 @@ export async function POST(requete: Request) {
           surEtape: (etape) => envoyer({ type: "etape", ...etape }),
         });
         await journalFin(idJournal, resultat);
+        journalComplet = true;
         envoyer({ type: "fin", ...resultat, restantes: quota.restantes - 1, idJournal });
       } catch {
-        await journalFin(idJournal, { statut: "echec", nbEssais: 0, dureeMs: 0 });
-        envoyer({ type: "erreur", message: "Une erreur inattendue est survenue. Réessayez." });
+        // Connexion coupée : l'utilisateur a cliqué sur Arrêter ou a fermé la page
+        const coupee = arretee || requete.signal.aborted;
+        if (!journalComplet) {
+          await journalFin(idJournal, { statut: coupee ? "arretee" : "echec", nbEssais: 0, dureeMs: Date.now() - depart });
+        }
+        if (!coupee) envoyer({ type: "erreur", message: "Une erreur inattendue est survenue. Réessayez." });
       } finally {
         await base.fermer();
-        controleur.close();
+        if (!arretee) controleur.close();
       }
+    },
+    cancel() {
+      arretee = true;
     },
   });
 

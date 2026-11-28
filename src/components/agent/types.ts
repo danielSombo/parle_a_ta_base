@@ -1,7 +1,7 @@
 // Ce que l'écran de l'agent reçoit du serveur (flux NDJSON de /api/question).
 export type Resultat = { colonnes: string[]; lignes: Record<string, unknown>[]; tronque: boolean };
 
-export type EtapeRecue = { sorte: "outil" | "requete" | "refus" | "erreur" | "reponse"; message: string; requete?: string };
+export type EtapeRecue = { sorte: "outil" | "requete" | "refus" | "erreur" | "reponse"; message: string; requete?: string; echecRequete?: boolean };
 
 export type Fin = {
   statut: "reussie" | "echec" | "refusee";

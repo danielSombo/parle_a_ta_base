@@ -1,6 +1,9 @@
 // Le prompt système : les règles que Gemini reçoit avec chaque question.
 import type { TypeBase } from "../bases";
 
+/** Mot que l'agent met au début d'un refus : le serveur l'enlève avant d'afficher la réponse. */
+export const MARQUE_REFUS = "[REFUS]";
+
 const REGLES_POSTGRESQL = `
 La base est une base PostgreSQL. Tu écris du SQL PostgreSQL :
 - une seule requête, qui commence par SELECT ou WITH ;
@@ -66,6 +69,8 @@ Règles absolues :
 ${type === "postgresql" ? REGLES_POSTGRESQL : REGLES_MONGODB}
 
 Ta réponse finale :
+- si tu refuses la demande (modification des données, hors sujet, information que la base ne contient pas ou à laquelle
+  tu n'as pas accès), commence ta réponse par ${MARQUE_REFUS} puis explique ton refus. Une demande de précision n'est pas un refus ;
 - une ou deux phrases qui donnent le chiffre clé ou la réponse ;
 - si tu as fait un choix (période, sens de « le plus »), dis-le en une phrase ;
 - pas de tableau ni de requête dans la réponse : l'écran affiche déjà le tableau des résultats et la requête.`;

@@ -4,7 +4,7 @@
 // 3. on recommence jusqu'à la réponse finale, 8 tours et 3 échecs de requête au maximum.
 import type { ConnecteurBase, ResultatRequete } from "../bases";
 import { envoyerTour, ErreurIA, messageResultats, messageUtilisateur, type Message } from "../ia";
-import { instructionsAgent } from "./instructions";
+import { instructionsAgent, MARQUE_REFUS } from "./instructions";
 import { executerOutil, outilsPour } from "./outils";
 
 export const TOURS_MAX = 8;
@@ -15,6 +15,8 @@ export type Etape = {
   sorte: "outil" | "requete" | "refus" | "erreur" | "reponse";
   message: string;
   requete?: string;
+  /** Vrai seulement si une requête a été exécutée et que la base a renvoyé une erreur. */
+  echecRequete?: boolean;
 };
 
 export type ResultatAgent = {
@@ -104,7 +106,9 @@ export async function lancerAgent(params: {
 
     // Pas d'outil demandé : c'est la réponse finale
     if (reponseGemini.appels.length === 0) {
-      const reponse = reponseGemini.texte || "Je n'ai pas réussi à formuler une réponse.";
+      const texte = reponseGemini.texte ?? "";
+      const annonceRefus = texte.includes(MARQUE_REFUS);
+      const reponse = texte.replaceAll(MARQUE_REFUS, "").trim() || "Je n'ai pas réussi à formuler une réponse.";
       // Garde-fou contre l'hallucination (ENF12) : un chiffre sans aucune requête exécutée pour CETTE question
       // est refusé par le serveur, et l'agent doit d'abord exécuter une requête (une seule relance)
       if (!derniereRequete && /\d/.test(reponse) && !relanceSansRequete) {
@@ -119,7 +123,7 @@ export async function lancerAgent(params: {
         continue;
       }
       // Une question refusée (modification, hors sujet) se termine sans requête exécutée
-      const statut = !derniereRequete && refus > 0 ? "refusee" : "reussie";
+      const statut = !derniereRequete && (annonceRefus || refus > 0) ? "refusee" : "reussie";
       return terminer(statut, reponse, tour);
     }
 
@@ -140,6 +144,7 @@ export async function lancerAgent(params: {
       signaler({
         sorte: execution.echec === "refusee" ? "refus" : execution.echec ? "erreur" : "outil",
         message: execution.message,
+        ...(appel.nom === "executer_requete" && execution.echec === "erreur" ? { echecRequete: true } : {}),
       });
       resultats.push({ appel, resultat: execution.pourGemini });
     }

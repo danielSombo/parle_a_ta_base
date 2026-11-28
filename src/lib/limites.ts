@@ -126,7 +126,7 @@ export async function journalDebut(auteur: Auteur, question: string, typeBase: T
 /** Complète la ligne du journal à la fin : statut, requête, nombre d'essais, durée (jamais les résultats : RG4). */
 export async function journalFin(
   id: number | null,
-  fin: { statut: "reussie" | "echec" | "refusee"; requete?: string; nbEssais: number; dureeMs: number },
+  fin: { statut: "reussie" | "echec" | "refusee" | "arretee"; requete?: string; nbEssais: number; dureeMs: number },
 ): Promise<void> {
   if (id === null) return;
   await supabaseService()

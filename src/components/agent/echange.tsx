@@ -50,7 +50,7 @@ export function CarteEtapes({ echange, arreter }: { echange: Echange; arreter?: 
     return () => clearInterval(minuteur);
   }, [enCours]);
   const etapes = echange.etapes.filter((e) => e.sorte !== "reponse");
-  const erreurs = etapes.filter((e) => e.sorte === "erreur").length;
+  const erreurs = etapes.filter((e) => e.echecRequete).length;
 
   if (enCours) {
     return (
