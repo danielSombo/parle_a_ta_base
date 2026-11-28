@@ -2,6 +2,7 @@
 // MongoDB n'a pas de transaction en lecture seule : on n'appelle QUE des commandes de lecture
 // (listCollections, find, aggregate), et le compte de l'agent n'a que le rôle « read ».
 import { BSON, MongoClient, type Db, type Document } from "mongodb";
+import { verifierPipeline } from "../securite/verifier-pipeline";
 import { lireRequeteMongo } from "./requete-mongo";
 import {
   DELAI_MAX_MS,
@@ -182,6 +183,10 @@ export class ConnecteurMongoDB implements ConnecteurBase {
    * une date s'écrit { "$date": "2026-10-01T00:00:00Z" }. Seule la commande de lecture aggregate est utilisée.
    */
   async executerRequete(requete: string): Promise<ResultatRequete> {
+    // Défense en profondeur : MongoDB n'a pas de transaction en lecture seule, donc le connecteur refuse
+    // LUI-MÊME toute étape hors de la liste blanche ($out, $merge...), même si l'appelant a oublié la vérification
+    const verification = verifierPipeline(requete);
+    if (!verification.autorisee) throw new ErreurBase(verification.raison);
     // Même lecture (avec réparation des petites erreurs de forme) que la vérification
     const lecture = lireRequeteMongo(requete);
     if ("erreur" in lecture) throw new ErreurBase(lecture.erreur);
