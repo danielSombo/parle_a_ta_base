@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { EnregistrementPwa } from "@/components/enregistrement-pwa";
 import "./globals.css";
 
 // Inter pour le texte, JetBrains Mono pour les requêtes (identité de la maquette)
@@ -21,7 +22,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="fr" className={`${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        <EnregistrementPwa />
+      </body>
     </html>
   );
 }

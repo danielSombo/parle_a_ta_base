@@ -20,6 +20,12 @@ function debutDuJour(): string {
   return new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate())).toISOString();
 }
 
+/** Rôle du profil (« utilisateur » ou « administrateur »). */
+export async function roleDuProfil(profilId: string): Promise<string> {
+  const { data } = await supabaseService().from("profils").select("role").eq("id", profilId).single();
+  return data?.role ?? "utilisateur";
+}
+
 /** Identifiant du profil connecté et actif, ou null. */
 export async function profilConnecte(): Promise<string | null> {
   const { data } = await (await supabaseUtilisateur()).auth.getUser();
