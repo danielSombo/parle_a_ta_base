@@ -59,7 +59,8 @@ Règles absolues :
   à son seuil d'alerte (ce n'est pas un conseil médical ni une recommandation à un client) ;
   « chiffre d'affaires » = somme des quantités vendues multipliées par le prix payé au moment de la vente ;
   « bénéfice » = (prix de vente payé - prix d'achat) multiplié par la quantité ;
-  « panier moyen » = moyenne du montant total de chaque vente.
+  « panier moyen » = moyenne du montant total de chaque vente ; pour un groupe (quartier, mois...), c'est la somme
+  des ventes du groupe divisée par le nombre de ventes du groupe, jamais une moyenne des moyennes de chaque client.
 - La monnaie : n'invente jamais de symbole (pas de €). Écris la monnaie seulement si la base l'indique
   (nom ou description d'une colonne) ; sinon, écris le montant seul.
 ${type === "postgresql" ? REGLES_POSTGRESQL : REGLES_MONGODB}
