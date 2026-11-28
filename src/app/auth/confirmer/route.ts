@@ -6,7 +6,7 @@ import { supabaseUtilisateur } from "@/lib/supabase/serveur";
 
 /** Seulement une adresse interne au site (« /compte »), jamais un autre site (« //pirate.example »). */
 function suiteSure(suite: string | null): string {
-  return suite && suite.startsWith("/") && !suite.startsWith("//") ? suite : "/compte";
+  return suite && suite.startsWith("/") && !suite.startsWith("//") ? suite : "/";
 }
 
 export async function GET(requete: Request) {
