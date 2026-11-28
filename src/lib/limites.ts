@@ -15,7 +15,7 @@ const COOKIE_VISITEUR = "pab_visiteur";
 export type Auteur = { sorte: "inscrit"; profilId: string } | { sorte: "visiteur"; visiteurId: string };
 
 /** Début du jour en heure d'Abidjan (UTC) : les compteurs repartent à zéro à minuit. */
-function debutDuJour(): string {
+export function debutDuJour(): string {
   const maintenant = new Date();
   return new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth(), maintenant.getUTCDate())).toISOString();
 }
