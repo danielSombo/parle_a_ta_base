@@ -136,6 +136,28 @@ export async function supprimerBase(profilId: string, id: string): Promise<boole
   return (count ?? 0) > 0;
 }
 
+/** Renomme une base de l'utilisateur (seulement le nom affiché). */
+export async function renommerBase(profilId: string, id: string, nom: string): Promise<{ ok: true } | { ok: false; erreur: string }> {
+  const propre = nom.trim();
+  if (!propre || propre.length > 60) return { ok: false, erreur: "Donnez un nom à la base (60 caractères au maximum)." };
+  const { count } = await supabaseService().from("bases_connectees").update({ nom: propre }, { count: "exact" }).eq("id", id).eq("profil_id", profilId);
+  return count ? { ok: true } : { ok: false, erreur: "Base introuvable." };
+}
+
+/** Teste une base déjà enregistrée (page « Mes bases ») : nombre de tables ou de collections, ou une erreur. */
+export async function testerBaseEnregistree(profilId: string, id: string): Promise<{ ok: true; tables: string[] } | { ok: false; erreur: string } | null> {
+  const ouverte = await ouvrirBaseUtilisateur(profilId, id);
+  if (!ouverte) return null;
+  try {
+    const structure = await ouverte.connecteur.listerTables();
+    return { ok: true, tables: structure.tables.map((t) => t.nom) };
+  } catch {
+    return { ok: false, erreur: "Connexion impossible. Le serveur est peut-être arrêté, ou le mot de passe a changé." };
+  } finally {
+    await ouverte.connecteur.fermer();
+  }
+}
+
 /** Ouvre la base d'un utilisateur pour l'agent : le mot de passe n'est déchiffré qu'à ce moment-là. */
 export async function ouvrirBaseUtilisateur(profilId: string, id: string): Promise<{ connecteur: ConnecteurBase; nom: string; type: TypeBase } | null> {
   const { data } = await supabaseService()
