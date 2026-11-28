@@ -1,10 +1,11 @@
 "use client";
 // Coquille commune des écrans de l'application : barre latérale (menu repliable sur téléphone) et en-tête
 // avec la base interrogée et le compteur de questions du jour.
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { BarreLaterale } from "./barre-laterale";
 import { useEtatApp } from "./etat-app";
-import { IconeBase, IconeFermer, IconeMenu } from "./icones";
+import { IconeBase, IconeFermer, IconeMenu, IconePlus, Logo } from "./icones";
 
 function Compteur() {
   const { moi } = useEtatApp();
@@ -29,12 +30,22 @@ function Compteur() {
   );
 }
 
-function EnTete({ ouvrirMenu }: { ouvrirMenu: () => void }) {
+function EnTete({ ouvrirMenu, replie, basculer }: { ouvrirMenu: () => void; replie: boolean; basculer: () => void }) {
   const { base } = useEtatApp();
   return (
     <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-8">
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
         <button type="button" onClick={ouvrirMenu} aria-label="Ouvrir le menu" className="-ml-1 flex h-11 w-11 items-center justify-center rounded-md hover:bg-slate-100 md:hidden">
+          <IconeMenu />
+        </button>
+        {/* Tablette et ordinateur : replier la barre latérale pour donner plus de place à la réponse */}
+        <button
+          type="button"
+          onClick={basculer}
+          aria-label={replie ? "Déplier le menu" : "Replier le menu"}
+          aria-expanded={!replie}
+          className="-ml-3 hidden h-11 w-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 md:flex"
+        >
           <IconeMenu />
         </button>
         <IconeBase className="text-sarcelle" />
@@ -54,14 +65,28 @@ function EnTete({ ouvrirMenu }: { ouvrirMenu: () => void }) {
   );
 }
 
+/** Barre repliée (maquette « Tablette, barre repliée ») : le logo et « Nouvelle conversation » seulement. */
+function BarreRepliee() {
+  const { nouvelleConversation } = useEtatApp();
+  return (
+    <div className="flex h-full flex-col items-center gap-2 bg-white py-5">
+      <Link href="/" aria-label="ParleÀTaBase, retour à l'accueil" className="flex h-11 w-11 items-center justify-center">
+        <Logo />
+      </Link>
+      <Link href="/" onClick={nouvelleConversation} aria-label="Nouvelle conversation" className="flex h-11 w-11 items-center justify-center rounded-md bg-sarcelle text-white hover:bg-sarcelle-fonce">
+        <IconePlus />
+      </Link>
+    </div>
+  );
+}
+
 export function Coquille({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
+  const [replie, setReplie] = useState(false);
   return (
     <div className="flex min-h-screen bg-slate-50">
-      <aside aria-label="Navigation" className="hidden w-[280px] flex-none border-r border-slate-200 md:block">
-        <div className="sticky top-0 h-screen overflow-y-auto">
-          <BarreLaterale />
-        </div>
+      <aside aria-label="Navigation" className={`hidden flex-none border-r border-slate-200 md:block ${replie ? "w-16" : "w-[264px] lg:w-[280px]"}`}>
+        <div className="sticky top-0 h-screen overflow-y-auto">{replie ? <BarreRepliee /> : <BarreLaterale />}</div>
       </aside>
 
       {menu && (
@@ -77,7 +102,7 @@ export function Coquille({ children }: { children: ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <EnTete ouvrirMenu={() => setMenu(true)} />
+        <EnTete ouvrirMenu={() => setMenu(true)} replie={replie} basculer={() => setReplie(!replie)} />
         <main className="flex flex-1 flex-col">{children}</main>
       </div>
     </div>
