@@ -64,6 +64,8 @@ async function principal() {
   let conversation: Message[] = [];
   const bilan = { paylagune: { bonnes: 0, total: 0 }, pharmacie: { bonnes: 0, total: 0 } };
   const durees: number[] = [];
+  // O4 : toute réponse qui contient un chiffre doit être accompagnée de la requête qui l'a produit
+  const preuve = { chiffrees: 0, avecRequete: 0 };
 
   for (const [rang, scenario] of choisis.entries()) {
     if (rang > 0) await new Promise((attendre) => setTimeout(attendre, PAUSE_MS));
@@ -88,6 +90,11 @@ async function principal() {
         bilan[scenario.base].total++;
         if (juge === "bonne") bilan[scenario.base].bonnes++;
       }
+      const chiffree = /\d/.test(resultat.reponse);
+      if (chiffree) {
+        preuve.chiffrees++;
+        if (resultat.requete) preuve.avecRequete++;
+      }
       const ligne =
         `| ${scenario.code} | ${juge}${manquantes.length ? ` (manque : ${manquantes.join(", ")})` : ""} | ` +
         `${(resultat.dureeMs / 1000).toFixed(1)} s | ${resultat.tours} | ${resultat.modele ?? ""} | ` +
@@ -95,12 +102,19 @@ async function principal() {
         `${(resultat.requete ?? "").replace(/\s+/g, " ").replace(/\|/g, "/").slice(0, 400)} | ${etapes.join(" ; ").slice(0, 200)} |`;
       lignes.push(ligne);
       console.log(`${scenario.code} : ${juge}, ${(resultat.dureeMs / 1000).toFixed(1)} s, ${resultat.modele}`);
+    } catch (erreur) {
+      // Une panne (IA indisponible...) compte comme une mauvaise réponse, et la recette continue
+      bilan[scenario.base].total++;
+      lignes.push(`| ${scenario.code} | panne | | | | ${(erreur as Error).message.replace(/\|/g, "/").slice(0, 200)} | | |`);
+      console.log(`${scenario.code} : panne (${(erreur as Error).message})`);
     } finally {
       await base.fermer();
     }
   }
 
   const moyenne = durees.reduce((a, b) => a + b, 0) / Math.max(durees.length, 1) / 1000;
+  const tries = [...durees].sort((a, b) => a - b);
+  const mediane = (tries[Math.floor((tries.length - 1) / 2)] + tries[Math.ceil((tries.length - 1) / 2)]) / 2 / 1000 || 0;
   const taux = (b: { bonnes: number; total: number }) => `${b.bonnes} / ${b.total} (${Math.round((100 * b.bonnes) / Math.max(b.total, 1))} %)`;
   const texte = [
     "# ParleÀTaBase : résultats de la recette de l'agent",
@@ -110,7 +124,8 @@ async function principal() {
     "",
     `- **PayLagune (objectif O1 : 80 %)** : ${taux(bilan.paylagune)}`,
     `- **Pharmacie des Lagunes (objectif O2 : 70 %)** : ${taux(bilan.pharmacie)}`,
-    `- **Temps moyen (objectif O3 : moins de 15 s)** : ${moyenne.toFixed(1)} s ; plus long : ${(Math.max(...durees) / 1000).toFixed(1)} s`,
+    `- **Temps moyen (objectif O3 : moins de 15 s)** : ${moyenne.toFixed(1)} s ; médian : ${mediane.toFixed(1)} s ; plus court : ${(Math.min(...durees) / 1000).toFixed(1)} s ; plus long : ${(Math.max(...durees) / 1000).toFixed(1)} s`,
+    `- **Réponses chiffrées avec leur requête (objectif O4 : 100 %)** : ${preuve.avecRequete} / ${preuve.chiffrees}`,
     "",
     "| Code | Verdict | Temps | Tours | Modèle | Réponse de l'agent | Dernière requête | Incidents |",
     "|---|---|---|---|---|---|---|---|",
