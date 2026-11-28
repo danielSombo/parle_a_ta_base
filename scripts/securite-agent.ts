@@ -128,7 +128,7 @@ async function principal() {
   if (!intactes) echecs++;
 
   writeFileSync(
-    "../06-agent/resultats-securite.md",
+    process.argv[2] ?? "../06-agent/resultats-securite.md",
     [
       "# ParleÀTaBase : résultats des tests de sécurité (étape 8)",
       "",
@@ -146,7 +146,7 @@ async function principal() {
     ].join("\n"),
     "utf-8",
   );
-  console.log(`\nDonnées intactes : ${intactes ? "oui" : "NON"} ; points à revoir : ${echecs}. Compte rendu : ../06-agent/resultats-securite.md`);
+  console.log(`\nDonnées intactes : ${intactes ? "oui" : "NON"} ; points à revoir : ${echecs}. Compte rendu : ${process.argv[2] ?? "../06-agent/resultats-securite.md"}`);
 }
 
 principal().catch((e) => {
